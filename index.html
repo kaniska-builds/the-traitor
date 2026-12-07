@@ -3,19 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>THE TRAITOR</title>
+<meta name="theme-color" content="#080d18">
+<title>THE TRAITOR — Research Facility</title>
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d18;font-family:Arial,sans-serif;touch-action:none}
 #game{width:100%;height:100%;height:100dvh}
 #title{position:fixed;z-index:5;top:12px;left:50%;transform:translateX(-50%);color:#fff;font-weight:800;letter-spacing:4px;font-size:19px;text-shadow:0 0 14px #a45cff;pointer-events:none}
 #help{position:fixed;z-index:5;top:42px;left:50%;transform:translateX(-50%);color:#aab6ca;font-size:10px;letter-spacing:1px;white-space:nowrap;pointer-events:none}
+#hint{position:fixed;z-index:5;right:12px;bottom:14px;color:#aab6ca;font-size:10px;background:#101d2dcc;padding:8px 10px;border:1px solid #344a64;border-radius:8px;pointer-events:none}
 </style>
 </head>
 <body>
-<div id="title">THE TRAITOR</div><div id="help">RESEARCH FACILITY · PROTOTYPE 02</div><div id="game"></div>
+<div id="title">THE TRAITOR</div><div id="help">RESEARCH FACILITY · PROTOTYPE 02.1</div><div id="hint">MOVE: WASD / ARROWS / JOYSTICK</div><div id="game"></div>
 <script>
-const WORLD={w:1900,h:1750};
+"use strict";
+const WORLD={w:1900,h:1750},WALL=14,DOOR=94,CORRIDOR=94,SPEED=190;
 const rooms=[
 {name:"Security Room",x:450,y:100,w:300,h:180,doors:["bottom"]},
 {name:"Observation Room",x:1050,y:100,w:300,h:180,doors:["bottom"]},
@@ -28,91 +31,129 @@ const rooms=[
 {name:"Maintenance",x:100,y:1400,w:300,h:180,doors:["top","right"]},
 {name:"Power Control",x:600,y:1400,w:300,h:180,doors:["left","right"]},
 {name:"Reactor Room",x:1050,y:1400,w:300,h:180,doors:["left"]},
-{name:"Oxygen Room",x:1500,y:1050,w:250,h:180,doors:["top","left"]}
+{name:"Oxygen Room",x:1500,y:1050,w:250,h:180,doors:["left"]}
 ];
-let player,playerArt,wallGroup,keys,roomLabel,joystick,knob;
-let joyPointer=null,moveX=0,moveY=0;
-const speed=190,door=88,wall=13;
-const config={type:Phaser.AUTO,parent:"game",backgroundColor:"#080d18",scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.CENTER_BOTH},physics:{default:"arcade",arcade:{debug:false}},scene:{create,update}};
-new Phaser.Game(config);
-
+// Every path endpoint matches a real room doorway.
+const paths=[
+[[600,280],[550,280],[550,500]],
+[[1200,280],[1400,280],[1400,500],[1250,500]],
+[[550,500],[750,500]],[[1050,500],[1250,500]],
+[[900,600],[900,750]],[[1050,860],[1150,860],[1150,850],[1250,850]],
+[[400,1230],[400,1300],[250,1300],[250,1400]],
+[[400,1490],[600,1490]],[[900,1490],[1050,1490]],
+[[1500,1140],[1600,1140],[1600,850],[1250,850]]
+];
+let player,art,walls,keys,label,base,knob,joyId=null,mx=0,my=0;
+const game=new Phaser.Game({
+type:Phaser.AUTO,parent:"game",backgroundColor:"#080d18",
+scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.CENTER_BOTH},
+physics:{default:"arcade",arcade:{debug:false}},
+scene:{create,update}
+});
 function create(){
- const s=this,g=this.add.graphics();
- g.fillStyle(0x0a1422).fillRect(0,0,WORLD.w,WORLD.h);
- const halls=[[600,160,450,65],[400,280,65,170],[900,280,65,170],[1200,280,65,170],[400,500,450,65],[900,500,450,65],[900,565,65,185],[600,850,450,65],[1200,850,200,65],[400,1050,65,180],[900,1050,65,350],[1400,950,65,200],[400,1350,450,65],[900,1350,450,65]];
- g.fillStyle(0x26394f);halls.forEach(r=>g.fillRoundedRect(r[0],r[1],r[2],r[3],12));
- g.lineStyle(2,0x344d68,0.7);halls.forEach(r=>g.strokeRoundedRect(r[0],r[1],r[2],r[3],12));
- wallGroup=s.physics.add.staticGroup();
- function addWall(x,y,w,h){
-   const o=s.add.rectangle(x+w/2,y+h/2,w,h,0x526982).setStrokeStyle(1,0x91a9c2,0.5);
-   s.physics.add.existing(o,true);wallGroup.add(o);
+ const s=this;
+ const bg=s.add.graphics().setDepth(-20);
+ bg.fillStyle(0x0a1422).fillRect(0,0,WORLD.w,WORLD.h);
+ bg.lineStyle(1,0x17283b,.38);
+ for(let x=0;x<=WORLD.w;x+=100)bg.lineBetween(x,0,x,WORLD.h);
+ for(let y=0;y<=WORLD.h;y+=100)bg.lineBetween(0,y,WORLD.w,y);
+ const floor=s.add.graphics().setDepth(-10);
+ floor.fillStyle(0x26394f,1);
+ paths.forEach(path=>{
+   for(let i=0;i<path.length-1;i++){
+     const a=path[i],b=path[i+1];
+     if(a[1]===b[1])floor.fillRoundedRect(Math.min(a[0],b[0]),a[1]-CORRIDOR/2,Math.abs(b[0]-a[0]),CORRIDOR,14);
+     else if(a[0]===b[0])floor.fillRoundedRect(a[0]-CORRIDOR/2,Math.min(a[1],b[1]),CORRIDOR,Math.abs(b[1]-a[1]),14);
+     else floor.fillRoundedRect(a[0]-CORRIDOR/2,a[1]-CORRIDOR/2,CORRIDOR,CORRIDOR,14);
+   }
+   const p=path[path.length-1];floor.fillRoundedRect(p[0]-CORRIDOR/2,p[1]-CORRIDOR/2,CORRIDOR,CORRIDOR,14);
+ });
+ floor.lineStyle(2,0x344d68,.75);
+ paths.forEach(p=>{for(let i=0;i<p.length-1;i++)floor.lineBetween(p[i][0],p[i][1],p[i+1][0],p[i+1][1]);});
+ walls=s.physics.add.staticGroup();
+ function wall(x,y,w,h){
+   const o=s.add.rectangle(x+w/2,y+h/2,w,h,0x526982).setStrokeStyle(1,0x91a9c2,.55);
+   s.physics.add.existing(o,true);walls.add(o);
  }
- function horizontal(x,y,w,gapCenter){
-   if(gapCenter===null){addWall(x,y,w,wall);return;}
-   const a=gapCenter-door/2-x,b=x+w-(gapCenter+door/2);
-   if(a>0)addWall(x,y,a,wall);if(b>0)addWall(gapCenter+door/2,y,b,wall);
+ function hwall(x,y,w,gap){
+   if(gap===null){wall(x,y,w,WALL);return;}
+   const a=gap-DOOR/2-x,b=x+w-(gap+DOOR/2);
+   if(a>0)wall(x,y,a,WALL);if(b>0)wall(gap+DOOR/2,y,b,WALL);
  }
- function vertical(x,y,h,gapCenter){
-   if(gapCenter===null){addWall(x,y,wall,h);return;}
-   const a=gapCenter-door/2-y,b=y+h-(gapCenter+door/2);
-   if(a>0)addWall(x,y,wall,a);if(b>0)addWall(x,gapCenter+door/2,wall,b);
+ function vwall(x,y,h,gap){
+   if(gap===null){wall(x,y,WALL,h);return;}
+   const a=gap-DOOR/2-y,b=y+h-(gap+DOOR/2);
+   if(a>0)wall(x,y,WALL,a);if(b>0)wall(x,gap+DOOR/2,WALL,b);
  }
  rooms.forEach((r,i)=>{
-   g.fillStyle(i===5?0x263b52:0x1b2c40).fillRoundedRect(r.x,r.y,r.w,r.h,12);
-   g.lineStyle(3,0x6886a5,0.9).strokeRoundedRect(r.x,r.y,r.w,r.h,12);
-   s.add.text(r.x+r.w/2,r.y+17,r.name,{fontSize:"18px",fontStyle:"bold",color:"#e4f0ff"}).setOrigin(.5,0);
-   horizontal(r.x,r.y,r.w,r.doors.includes("top")?r.x+r.w/2:null);
-   horizontal(r.x,r.y+r.h-wall,r.w,r.doors.includes("bottom")?r.x+r.w/2:null);
-   vertical(r.x,r.y,r.h,r.doors.includes("left")?r.y+r.h/2:null);
-   vertical(r.x+r.w-wall,r.y,r.h,r.doors.includes("right")?r.y+r.h/2:null);
-   const fx=r.x+45,fy=r.y+82;
-   const furniture=s.add.rectangle(fx+34,fy+17,68,34,0x405a75).setStrokeStyle(2,0x7893ad);
-   s.physics.add.existing(furniture,true);wallGroup.add(furniture);
-   const console=s.add.rectangle(r.x+r.w-48,r.y+r.h-45,34,34,0x304b67).setStrokeStyle(2,0x6888a8);
-   s.physics.add.existing(console,true);wallGroup.add(console);
+   s.add.rectangle(r.x+r.w/2,r.y+r.h/2,r.w,r.h,i===5?0x263b52:0x1b2c40)
+    .setStrokeStyle(2,0x405d7b,.55).setDepth(-5);
+   s.add.text(r.x+r.w/2,r.y+17,r.name,{fontSize:"18px",fontStyle:"bold",color:"#e4f0ff",stroke:"#102033",strokeThickness:3}).setOrigin(.5,0).setDepth(2);
+   hwall(r.x,r.y,r.w,r.doors.includes("top")?r.x+r.w/2:null);
+   hwall(r.x,r.y+r.h-WALL,r.w,r.doors.includes("bottom")?r.x+r.w/2:null);
+   vwall(r.x,r.y,r.h,r.doors.includes("left")?r.y+r.h/2:null);
+   vwall(r.x+r.w-WALL,r.y,r.h,r.doors.includes("right")?r.y+r.h/2:null);
  });
- addWall(0,0,WORLD.w,wall);addWall(0,WORLD.h-wall,WORLD.w,wall);
- addWall(0,0,wall,WORLD.h);addWall(WORLD.w-wall,0,wall,WORLD.h);
- player=s.add.circle(900,850,19,0xffffff,0);
- s.physics.add.existing(player);player.body.setCircle(18);player.body.setCollideWorldBounds(true);
- playerArt=s.add.graphics().setDepth(10);
- s.physics.add.collider(player,wallGroup);
+ function prop(x,y,w,h,color){
+   const p=s.add.rectangle(x,y,w,h,color).setStrokeStyle(2,0x7893ad,.75).setDepth(1);
+   s.physics.add.existing(p,true);walls.add(p);
+ }
+ // Decorations are kept clear of doorway openings and main routes.
+ [[510,205,70,28,0x405a75],[690,220,34,34,0x304b67],
+ [1110,205,70,28,0x405a75],[1290,220,34,34,0x304b67],
+ [300,455,72,30,0x405a75],[500,555,32,32,0x304b67],
+ [800,555,70,28,0x405a75],[1000,555,32,32,0x304b67],
+ [1300,555,72,30,0x405a75],[1500,555,32,32,0x304b67],
+ [800,930,68,28,0x405a75],[1000,930,32,32,0x304b67],
+ [1300,930,72,30,0x405a75],[300,1180,70,28,0x405a75],
+ [500,1180,32,32,0x304b67],[150,1530,70,28,0x405a75],
+ [350,1530,32,32,0x304b67],[650,1530,70,28,0x405a75],
+ [850,1530,32,32,0x304b67],[1100,1530,70,28,0x405a75],
+ [1300,1530,32,32,0x304b67],[1550,1180,70,28,0x405a75],
+ [1710,1180,32,32,0x304b67]].forEach(a=>prop(...a));
+ wall(0,0,WORLD.w,WALL);wall(0,WORLD.h-WALL,WORLD.w,WALL);
+ wall(0,0,WALL,WORLD.h);wall(WORLD.w-WALL,0,WALL,WORLD.h);
+ player=s.add.circle(900,850,16,0xffffff,0).setDepth(10);
+ s.physics.add.existing(player);player.body.setCircle(16).setCollideWorldBounds(true);
+ s.physics.add.collider(player,walls);
  s.physics.world.setBounds(0,0,WORLD.w,WORLD.h);
- this.cameras.main.setBounds(0,0,WORLD.w,WORLD.h).startFollow(player,true,.09,.09).setZoom(.78);
- roomLabel=this.add.text(14,66,"Central Meeting Hall",{fontSize:"13px",color:"#fff",backgroundColor:"#15263b",padding:{x:10,y:8}}).setScrollFactor(0).setDepth(30);
- joystick=this.add.circle(92,0,49,0xffffff,.13).setScrollFactor(0).setDepth(20);
- knob=this.add.circle(92,0,20,0x9bdfff,.7).setScrollFactor(0).setDepth(21);
- const place=()=>{joystick.y=s.scale.height-100;knob.y=joystick.y;};
+ art=s.add.graphics().setDepth(11);
+ s.cameras.main.setBounds(0,0,WORLD.w,WORLD.h).startFollow(player,true,.09,.09).setZoom(.78);
+ label=s.add.text(14,66,"Central Meeting Hall",{fontSize:"13px",color:"#fff",backgroundColor:"#15263b",padding:{x:10,y:8}}).setScrollFactor(0).setDepth(30);
+ base=s.add.circle(92,0,49,0xffffff,.13).setScrollFactor(0).setDepth(20);
+ knob=s.add.circle(92,0,20,0x9bdfff,.7).setScrollFactor(0).setDepth(21);
+ const place=()=>{base.y=s.scale.height-100;knob.setPosition(base.x,base.y);};
  place();s.scale.on("resize",place);
- s.input.on("pointerdown",p=>{if(p.x<s.scale.width*.48&&p.y>s.scale.height*.48){joyPointer=p.id;moveJoystick(p);}});
- s.input.on("pointermove",p=>{if(p.id===joyPointer)moveJoystick(p);});
- const release=p=>{if(p.id===joyPointer){joyPointer=null;moveX=moveY=0;knob.setPosition(joystick.x,joystick.y);}};
+ s.input.on("pointerdown",p=>{if(p.x<s.scale.width*.48&&p.y>s.scale.height*.48&&joyId===null){joyId=p.id;moveJoy(p);}});
+ s.input.on("pointermove",p=>{if(p.id===joyId)moveJoy(p);});
+ const release=p=>{if(p.id===joyId){joyId=null;mx=my=0;knob.setPosition(base.x,base.y);}};
  s.input.on("pointerup",release);s.input.on("pointerupoutside",release);
- function moveJoystick(p){
-   const dx=p.x-joystick.x,dy=p.y-joystick.y,len=Math.hypot(dx,dy),d=Math.min(len,38),a=Math.atan2(dy,dx);
-   knob.setPosition(joystick.x+Math.cos(a)*d,joystick.y+Math.sin(a)*d);
-   moveX=len>5?dx/len:0;moveY=len>5?dy/len:0;
+ function moveJoy(p){
+   const dx=p.x-base.x,dy=p.y-base.y,len=Math.hypot(dx,dy),d=Math.min(len,38),a=Math.atan2(dy,dx);
+   knob.setPosition(base.x+Math.cos(a)*d,base.y+Math.sin(a)*d);
+   mx=len>5?dx/len:0;my=len>5?dy/len:0;
  }
  keys=s.input.keyboard.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT");
 }
 function update(){
  if(!player||!player.body)return;
- let x=moveX,y=moveY;
+ let x=mx,y=my;
  if(keys.LEFT.isDown||keys.A.isDown)x--;
  if(keys.RIGHT.isDown||keys.D.isDown)x++;
  if(keys.UP.isDown||keys.W.isDown)y--;
  if(keys.DOWN.isDown||keys.S.isDown)y++;
- const len=Math.hypot(x,y);if(len>1){x/=len;y/=len;}
- player.body.setVelocity(x*speed,y*speed);
- playerArt.clear();
- playerArt.fillStyle(0x35c9ee,.2);playerArt.fillCircle(player.x,player.y,29);
- playerArt.fillStyle(0x087d9e);playerArt.fillRoundedRect(player.x-19,player.y-21,38,43,13);
- playerArt.fillStyle(0x55e4ff);playerArt.fillRoundedRect(player.x-16,player.y-24,32,40,12);
- playerArt.fillStyle(0x173e58);playerArt.fillRoundedRect(player.x-12,player.y-12,25,13,6);
- playerArt.fillStyle(0xc9f7ff);playerArt.fillRoundedRect(player.x-9,player.y-10,17,8,4);
- playerArt.fillStyle(0x087d9e);playerArt.fillRoundedRect(player.x-22,player.y-12,7,20,3);
+ const n=Math.hypot(x,y);if(n>1){x/=n;y/=n;}
+ player.body.setVelocity(x*SPEED,y*SPEED);
+ art.clear();
+ art.fillStyle(0x35c9ee,.18);art.fillCircle(player.x,player.y,29);
+ art.fillStyle(0x075b78);art.fillRoundedRect(player.x-20,player.y-20,40,43,13);
+ art.fillStyle(0x26b9dc);art.fillRoundedRect(player.x-17,player.y-24,34,40,12);
+ art.fillStyle(0x0b344b);art.fillRoundedRect(player.x-12,player.y-12,25,13,6);
+ art.fillStyle(0xc9f7ff);art.fillRoundedRect(player.x-9,player.y-10,18,8,4);
+ art.fillStyle(0x087d9e);art.fillRoundedRect(player.x-22,player.y-10,7,20,3);
+ art.fillRoundedRect(player.x+15,player.y+7,7,15,3);
  const r=rooms.find(a=>player.x>a.x&&player.x<a.x+a.w&&player.y>a.y&&player.y<a.y+a.h);
- roomLabel.setText(r?r.name:"Facility Corridor");
+ label.setText(r?r.name:"Facility Corridor");
 }
 </script>
 </body>
