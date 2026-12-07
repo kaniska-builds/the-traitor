@@ -1,0 +1,258 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>THE TRAITOR</title>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #080d18;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  touch-action: none;
+}
+#game { width: 100vw; height: 100dvh; }
+#title {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  font-weight: bold;
+  letter-spacing: 4px;
+  font-size: 19px;
+  z-index: 2;
+  text-shadow: 0 0 12px #9b54ff;
+  pointer-events: none;
+}
+#help {
+  position: fixed;
+  top: 43px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #aab6ca;
+  font-size: 11px;
+  z-index: 2;
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+<div id="title">THE TRAITOR</div>
+<div id="help">RESEARCH FACILITY · PROTOTYPE 01</div>
+<div id="game"></div>
+
+<script>
+const config = {
+  type: Phaser.AUTO,
+  parent: "game",
+  backgroundColor: "#080d18",
+  scale: {
+    mode: Phaser.Scale.RESIZE,
+    autoCenter: Phaser.Scale.CENTER_BOTH
+  },
+  physics: {
+    default: "arcade",
+    arcade: { debug: false }
+  },
+  scene: { create, update }
+};
+
+new Phaser.Game(config);
+
+let player, eyes, joystick, joystickKnob;
+let joystickPointer = null;
+let moveX = 0;
+let moveY = 0;
+let speed = 190;
+let roomLabel;
+
+const rooms = [
+  {name:"Security Room",x:450,y:100,w:300,h:180},
+  {name:"Observation Room",x:1050,y:100,w:300,h:180},
+  {name:"Laboratory",x:250,y:400,w:300,h:200},
+  {name:"Research Wing",x:750,y:400,w:300,h:200},
+  {name:"Specimen Containment",x:1250,y:400,w:300,h:200},
+  {name:"Central Meeting Hall",x:750,y:750,w:300,h:220},
+  {name:"Medical Room",x:1250,y:750,w:300,h:200},
+  {name:"Storage",x:250,y:1050,w:300,h:180},
+  {name:"Maintenance",x:100,y:1400,w:300,h:180},
+  {name:"Power Control",x:600,y:1400,w:300,h:180},
+  {name:"Reactor Room",x:1050,y:1400,w:300,h:180},
+  {name:"Oxygen Room",x:1500,y:1050,w:250,h:180}
+];
+
+function create() {
+  const scene = this;
+  const g = this.add.graphics();
+
+  // Facility floor
+  g.fillStyle(0x101c2c);
+  g.fillRect(0, 0, 1900, 1750);
+
+  // Corridor network
+  g.fillStyle(0x26364b);
+  const corridors = [
+    [600,160,450,65],
+    [400,280,65,170],
+    [900,280,65,170],
+    [1200,280,65,170],
+    [400,500,450,65],
+    [900,500,450,65],
+    [900,565,65,185],
+    [600,850,450,65],
+    [1200,850,200,65],
+    [400,1050,65,180],
+    [900,1050,65,350],
+    [1400,950,65,200],
+    [400,1350,450,65],
+    [900,1350,450,65]
+  ];
+  corridors.forEach(r => g.fillRect(...r));
+
+  // Rooms
+  rooms.forEach((room, i) => {
+    g.fillStyle(0x1c2b3e);
+    g.fillRect(room.x,room.y,room.w,room.h);
+    g.lineStyle(5,0x536d8b,0.9);
+    g.strokeRect(room.x,room.y,room.w,room.h);
+
+    scene.add.text(
+      room.x + room.w/2,
+      room.y + 20,
+      room.name,
+      {
+        fontSize:"19px",
+        color:"#dceaff",
+        fontStyle:"bold"
+      }
+    ).setOrigin(0.5);
+    
+    // Room decoration
+    g.fillStyle(0x354a61,0.8);
+    g.fillRoundedRect(
+      room.x + 35, room.y + 75,
+      Math.min(90,room.w-70), 38, 8
+    );
+    g.fillStyle(0x52677f,0.8);
+    g.fillCircle(room.x + room.w - 45,room.y + room.h - 40,13);
+  });
+
+  // Player
+  player = this.add.circle(900, 850, 23, 0x55d9ff);
+  this.physics.add.existing(player);
+  player.body.setCircle(23);
+  player.body.setCollideWorldBounds(true);
+  player.body.setBoundsRectangle(
+    new Phaser.Geom.Rectangle(0,0,1900,1750)
+  );
+
+  eyes = this.add.graphics();
+  eyes.fillStyle(0xffffff);
+  eyes.fillCircle(893,845,4);
+  eyes.fillCircle(907,845,4);
+
+  this.physics.world.setBounds(0,0,1900,1750);
+  this.cameras.main.setBounds(0,0,1900,1750);
+  this.cameras.main.startFollow(player,true,0.08,0.08);
+  this.cameras.main.setZoom(0.75);
+
+  // Current room label
+  roomLabel = this.add.text(14,65,"Exploring facility",{
+    fontSize:"14px",
+    color:"#ffffff",
+    backgroundColor:"#152338",
+    padding:{x:10,y:8}
+  }).setScrollFactor(0);
+
+  // Mobile joystick
+  joystick = this.add.circle(95,0,48,0xffffff,0.12)
+    .setScrollFactor(0).setDepth(20);
+  joystickKnob = this.add.circle(95,0,20,0x9bdfff,0.65)
+    .setScrollFactor(0).setDepth(21);
+
+  const positionJoystick = () => {
+    joystick.y = scene.scale.height - 100;
+    joystickKnob.y = joystick.y;
+  };
+  positionJoystick();
+  scene.scale.on("resize",positionJoystick);
+
+  this.input.on("pointerdown",pointer => {
+    if(pointer.x < scene.scale.width * 0.48 &&
+       pointer.y > scene.scale.height * 0.48) {
+      joystickPointer = pointer.id;
+      moveJoystick(pointer);
+    }
+  });
+
+  this.input.on("pointermove",pointer => {
+    if(pointer.id === joystickPointer) moveJoystick(pointer);
+  });
+
+  this.input.on("pointerup",pointer => {
+    if(pointer.id === joystickPointer) {
+      joystickPointer = null;
+      moveX = 0;
+      moveY = 0;
+      joystickKnob.x = joystick.x;
+      joystickKnob.y = joystick.y;
+    }
+  });
+
+  function moveJoystick(pointer) {
+    const dx = pointer.x - joystick.x;
+    const dy = pointer.y - joystick.y;
+    const length = Math.sqrt(dx*dx + dy*dy);
+    const distance = Math.min(length,38);
+    const angle = Math.atan2(dy,dx);
+
+    joystickKnob.x = joystick.x + Math.cos(angle)*distance;
+    joystickKnob.y = joystick.y + Math.sin(angle)*distance;
+
+    moveX = length > 5 ? dx/Math.max(length,1) : 0;
+    moveY = length > 5 ? dy/Math.max(length,1) : 0;
+  }
+
+  // Keyboard controls
+  this.keys = this.input.keyboard.addKeys(
+    "W,A,S,D,UP,DOWN,LEFT,RIGHT"
+  );
+}
+
+function update() {
+  if(!player || !player.body) return;
+
+  let x = moveX;
+  let y = moveY;
+  const k = this.keys;
+
+  if(k.LEFT.isDown || k.A.isDown) x -= 1;
+  if(k.RIGHT.isDown || k.D.isDown) x += 1;
+  if(k.UP.isDown || k.W.isDown) y -= 1;
+  if(k.DOWN.isDown || k.S.isDown) y += 1;
+
+  const length = Math.sqrt(x*x+y*y);
+  if(length > 1) { x /= length; y /= length; }
+
+  player.body.setVelocity(x*speed,y*speed);
+
+  eyes.clear();
+  eyes.fillStyle(0xffffff);
+  eyes.fillCircle(player.x-7,player.y-5,4);
+  eyes.fillCircle(player.x+7,player.y-5,4);
+
+  const room = rooms.find(r =>
+    player.x > r.x && player.x < r.x+r.w &&
+    player.y > r.y && player.y < r.y+r.h
+  );
+
+  roomLabel.setText(room ? room.name : "Facility Corridor");
+}
+</script>
+</body>
+</html>
