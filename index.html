@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -13,35 +14,28 @@ html,body{
  background:#080d18;color:#fff;font-family:Arial,sans-serif;
  touch-action:none;user-select:none;-webkit-user-select:none
 }
-#game{
- position:fixed;inset:0;width:100%;height:100%;height:100dvh
-}
+#game{position:fixed;inset:0;width:100%;height:100%;height:100dvh}
 #title{
- position:fixed;z-index:5;
- top:calc(env(safe-area-inset-top) + 10px);
- left:50%;transform:translateX(-50%);
- color:#fff;font-weight:900;letter-spacing:4px;
- font-size:19px;text-shadow:0 0 14px #a45cff;
+ position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 10px);
+ left:50%;transform:translateX(-50%);color:#fff;font-weight:900;
+ letter-spacing:4px;font-size:19px;text-shadow:0 0 14px #a45cff;
  pointer-events:none;white-space:nowrap
 }
 #help{
- position:fixed;z-index:5;
- top:calc(env(safe-area-inset-top) + 39px);
- left:50%;transform:translateX(-50%);
- color:#aab6ca;font-size:10px;letter-spacing:1px;
- white-space:nowrap;pointer-events:none
+ position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 39px);
+ left:50%;transform:translateX(-50%);color:#aab6ca;
+ font-size:10px;letter-spacing:1px;white-space:nowrap;pointer-events:none
 }
 #hint{
  position:fixed;z-index:5;right:10px;
  bottom:calc(env(safe-area-inset-bottom) + 10px);
  color:#aab6ca;font-size:10px;background:#101d2dcc;
- padding:8px 10px;border:1px solid #344a64;
- border-radius:8px;pointer-events:none
+ padding:8px 10px;border:1px solid #344a64;border-radius:8px;
+ pointer-events:none
 }
 </style>
 </head>
 <body>
-
 <div id="title">THE TRAITOR</div>
 <div id="help">RESEARCH FACILITY · PROTOTYPE 02.3</div>
 <div id="hint">MOVE: WASD / ARROWS / JOYSTICK</div>
@@ -75,14 +69,10 @@ const paths=[
  [[1050,500],[1250,500]],
  [[900,600],[900,750]],
  [[1050,860],[1150,860],[1150,850],[1250,850]],
+ [[1400,600],[1400,700],[1600,700],[1600,850]],
  [[400,1230],[400,1300],[250,1300],[250,1400]],
  [[400,1490],[600,1490]],
  [[900,1490],[1050,1490]],
-
- // NEW: connects Specimen Containment's bottom doorway
- // to the eastern corridor leading toward Medical Room.
- [[1400,600],[1400,700],[1600,700],[1600,850]],
-
  [[1500,1140],[1600,1140],[1600,850],[1250,850]]
 ];
 
@@ -103,14 +93,13 @@ const game=new Phaser.Game({
  },
  scene:{create,update}
 });
- function create(){
- const s=this;
 
+function create(){
+ const s=this;
  s.input.addPointer(2);
 
  const bg=s.add.graphics().setDepth(-30);
  bg.fillStyle(0x0a1422,1).fillRect(0,0,WORLD.w,WORLD.h);
-
  bg.lineStyle(1,0x17283b,.38);
 
  for(let x=0;x<=WORLD.w;x+=100){
@@ -120,7 +109,7 @@ const game=new Phaser.Game({
   bg.lineBetween(0,y,WORLD.w,y);
  }
 
- // Corridor floor
+ // Corridor floors
  const floor=s.add.graphics().setDepth(-20);
  floor.fillStyle(0x26394f,1);
 
@@ -156,7 +145,6 @@ const game=new Phaser.Game({
  });
 
  floor.lineStyle(2,0x344d68,.65);
-
  paths.forEach(path=>{
   for(let i=0;i<path.length-1;i++){
    floor.lineBetween(
@@ -166,7 +154,6 @@ const game=new Phaser.Game({
   }
  });
 
- // Collision walls
  walls=s.physics.add.staticGroup();
 
  function wall(x,y,w,h){
@@ -206,12 +193,13 @@ const game=new Phaser.Game({
   if(bottom>0)wall(x,gap+DOOR/2,WALL,bottom);
  }
 
- // Rooms and matching visible wall openings
+ // Rooms and their door openings
  rooms.forEach((r,i)=>{
   s.add.rectangle(
    r.x+r.w/2,
    r.y+r.h/2,
-   r.w,r.h,
+   r.w,
+   r.h,
    i===5?0x263b52:0x1b2c40
   ).setDepth(-10);
 
@@ -249,11 +237,11 @@ const game=new Phaser.Game({
   );
  });
 
- // Furniture
+ // Furniture and equipment
  function prop(x,y,w,h,color){
-  const p=s.add.rectangle(x,y,w,h,color)
-   .setStrokeStyle(2,0x7893ad,.75)
-   .setDepth(4);
+  const p=s.add.rectangle(
+   x,y,w,h,color
+  ).setStrokeStyle(2,0x7893ad,.75).setDepth(4);
 
   s.physics.add.existing(p,true);
   walls.add(p);
@@ -293,7 +281,6 @@ const game=new Phaser.Game({
 
  // Player
  player=s.add.circle(900,850,16,0xffffff,0).setDepth(10);
-
  s.physics.add.existing(player);
  player.body.setCircle(16);
  player.body.setCollideWorldBounds(true);
@@ -354,14 +341,23 @@ const game=new Phaser.Game({
  const release=p=>{
   if(p.id===joyId){
    joyId=null;
-   joyX=joyY=0;
+   joyX=0;
+   joyY=0;
    joyKnob.setPosition(joyBase.x,joyBase.y);
   }
  };
+
+ s.input.on("pointerup",release);
+ s.input.on("pointerupoutside",release);
+
+ keys=s.input.keyboard.addKeys(
+  "W,A,S,D,UP,DOWN,LEFT,RIGHT"
+ );
+}
+
 function moveJoystick(p){
  const dx=p.x-joyBase.x;
  const dy=p.y-joyBase.y;
-
  const len=Math.hypot(dx,dy);
  const d=Math.min(len,38);
  const angle=Math.atan2(dy,dx);
@@ -398,7 +394,7 @@ function update(){
   y*SPEED
  );
 
- // Character graphics
+ // Character appearance
  art.clear();
 
  art.fillStyle(0x35c9ee,.18);
@@ -433,7 +429,7 @@ function update(){
   player.x+15,player.y+7,7,15,3
  );
 
- // Room name display
+ // Current room label
  const r=rooms.find(a=>
   player.x>a.x&&
   player.x<a.x+a.w&&
@@ -445,15 +441,6 @@ function update(){
   r?r.name:"Facility Corridor"
  );
 }
-
 </script>
 </body>
 </html>
- s.input.on("pointerup",release);
- s.input.on("pointerupoutside",release);
-
- keys=s.input.keyboard.addKeys(
-  "W,A,S,D,UP,DOWN,LEFT,RIGHT"
- );
-     }
- 
