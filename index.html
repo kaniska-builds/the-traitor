@@ -7,14 +7,52 @@
 <title>THE TRAITOR — Research Facility</title>
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d18;color:#fff;font-family:Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}#game{position:fixed;inset:0;width:100%;height:100%;height:100dvh}#title{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);color:#fff;font-weight:900;letter-spacing:4px;font-size:19px;text-shadow:0 0 14px #a45cff;pointer-events:none;white-space:nowrap}#help{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 39px);left:50%;transform:translateX(-50%);color:#aab6ca;font-size:10px;letter-spacing:1px;white-space:nowrap;pointer-events:none}#hint{position:fixed;z-index:5;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);color:#aab6ca;font-size:10px;background:#101d2dcc;padding:8px 10px;border:1px solid #344a64;border-radius:8px;pointer-events:none}
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#080d18;color:#fff;font-family:Arial,sans-serif;
+ touch-action:none;user-select:none;-webkit-user-select:none
+}
+#game{
+ position:fixed;inset:0;width:100%;height:100%;height:100dvh
+}
+#title{
+ position:fixed;z-index:5;
+ top:calc(env(safe-area-inset-top) + 10px);
+ left:50%;transform:translateX(-50%);
+ color:#fff;font-weight:900;letter-spacing:4px;
+ font-size:19px;text-shadow:0 0 14px #a45cff;
+ pointer-events:none;white-space:nowrap
+}
+#help{
+ position:fixed;z-index:5;
+ top:calc(env(safe-area-inset-top) + 39px);
+ left:50%;transform:translateX(-50%);
+ color:#aab6ca;font-size:10px;letter-spacing:1px;
+ white-space:nowrap;pointer-events:none
+}
+#hint{
+ position:fixed;z-index:5;right:10px;
+ bottom:calc(env(safe-area-inset-bottom) + 10px);
+ color:#aab6ca;font-size:10px;background:#101d2dcc;
+ padding:8px 10px;border:1px solid #344a64;
+ border-radius:8px;pointer-events:none
+}
 </style>
 </head>
 <body>
-<div id="title">THE TRAITOR</div><div id="help">RESEARCH FACILITY · PROTOTYPE 02.2</div><div id="hint">MOVE: WASD / ARROWS / JOYSTICK</div><div id="game"></div>
+
+<div id="title">THE TRAITOR</div>
+<div id="help">RESEARCH FACILITY · PROTOTYPE 02.3</div>
+<div id="hint">MOVE: WASD / ARROWS / JOYSTICK</div>
+<div id="game"></div>
+
 <script>
 "use strict";
-const WORLD={w:1900,h:1750},WALL=14,DOOR=94,CORRIDOR=94,SPEED=190;
+
+const WORLD={w:1900,h:1750};
+const WALL=14,DOOR=94,CORRIDOR=94,SPEED=190;
+
 const rooms=[
  {name:"Security Room",x:450,y:100,w:300,h:180,doors:["bottom"]},
  {name:"Observation Room",x:1050,y:100,w:300,h:180,doors:["bottom"]},
@@ -29,132 +67,393 @@ const rooms=[
  {name:"Reactor Room",x:1050,y:1400,w:300,h:180,doors:["left"]},
  {name:"Oxygen Room",x:1500,y:1050,w:250,h:180,doors:["left"]}
 ];
+
 const paths=[
  [[600,280],[550,280],[550,500]],
  [[1200,280],[1400,280],[1400,500],[1250,500]],
- [[550,500],[750,500]],[[1050,500],[1250,500]],
- [[900,600],[900,750]],[[1050,860],[1150,860],[1150,850],[1250,850]],
+ [[550,500],[750,500]],
+ [[1050,500],[1250,500]],
+ [[900,600],[900,750]],
+ [[1050,860],[1150,860],[1150,850],[1250,850]],
  [[400,1230],[400,1300],[250,1300],[250,1400]],
- [[400,1490],[600,1490]],[[900,1490],[1050,1490]],
+ [[400,1490],[600,1490]],
+ [[900,1490],[1050,1490]],
+
+ // NEW: connects Specimen Containment's bottom doorway
+ // to the eastern corridor leading toward Medical Room.
+ [[1400,600],[1400,700],[1600,700],[1600,850]],
+
  [[1500,1140],[1600,1140],[1600,850],[1250,850]]
 ];
-let player,art,walls,keys,label,joyBase,joyKnob,joyId=null,joyX=0,joyY=0;
-const game=new Phaser.Game({type:Phaser.AUTO,parent:"game",backgroundColor:"#080d18",scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.CENTER_BOTH},physics:{default:"arcade",arcade:{debug:false}},scene:{create,update}});
 
-function create(){
+let player,art,walls,keys,label;
+let joyBase,joyKnob,joyId=null,joyX=0,joyY=0;
+
+const game=new Phaser.Game({
+ type:Phaser.AUTO,
+ parent:"game",
+ backgroundColor:"#080d18",
+ scale:{
+  mode:Phaser.Scale.RESIZE,
+  autoCenter:Phaser.Scale.CENTER_BOTH
+ },
+ physics:{
+  default:"arcade",
+  arcade:{debug:false}
+ },
+ scene:{create,update}
+});
+ function create(){
  const s=this;
+
  s.input.addPointer(2);
+
  const bg=s.add.graphics().setDepth(-30);
  bg.fillStyle(0x0a1422,1).fillRect(0,0,WORLD.w,WORLD.h);
- bg.lineStyle(1,0x17283b,.38);
- for(let x=0;x<=WORLD.w;x+=100)bg.lineBetween(x,0,x,WORLD.h);
- for(let y=0;y<=WORLD.h;y+=100)bg.lineBetween(0,y,WORLD.w,y);
 
- // Corridor floor: square-ended rectangles and square junction pads prevent rounded-corner gaps.
+ bg.lineStyle(1,0x17283b,.38);
+
+ for(let x=0;x<=WORLD.w;x+=100){
+  bg.lineBetween(x,0,x,WORLD.h);
+ }
+ for(let y=0;y<=WORLD.h;y+=100){
+  bg.lineBetween(0,y,WORLD.w,y);
+ }
+
+ // Corridor floor
  const floor=s.add.graphics().setDepth(-20);
  floor.fillStyle(0x26394f,1);
+
  paths.forEach(path=>{
-   path.forEach(p=>floor.fillRect(p[0]-CORRIDOR/2,p[1]-CORRIDOR/2,CORRIDOR,CORRIDOR));
-   for(let i=0;i<path.length-1;i++){
-     const a=path[i],b=path[i+1];
-     if(a[1]===b[1])floor.fillRect(Math.min(a[0],b[0]),a[1]-CORRIDOR/2,Math.abs(b[0]-a[0]),CORRIDOR);
-     else if(a[0]===b[0])floor.fillRect(a[0]-CORRIDOR/2,Math.min(a[1],b[1]),CORRIDOR,Math.abs(b[1]-a[1]));
+  path.forEach(p=>{
+   floor.fillRect(
+    p[0]-CORRIDOR/2,
+    p[1]-CORRIDOR/2,
+    CORRIDOR,
+    CORRIDOR
+   );
+  });
+
+  for(let i=0;i<path.length-1;i++){
+   const a=path[i],b=path[i+1];
+
+   if(a[1]===b[1]){
+    floor.fillRect(
+     Math.min(a[0],b[0]),
+     a[1]-CORRIDOR/2,
+     Math.abs(b[0]-a[0]),
+     CORRIDOR
+    );
+   }else if(a[0]===b[0]){
+    floor.fillRect(
+     a[0]-CORRIDOR/2,
+     Math.min(a[1],b[1]),
+     CORRIDOR,
+     Math.abs(b[1]-a[1])
+    );
    }
+  }
  });
+
  floor.lineStyle(2,0x344d68,.65);
- paths.forEach(path=>{for(let i=0;i<path.length-1;i++)floor.lineBetween(path[i][0],path[i][1],path[i+1][0],path[i+1][1]);});
 
- walls=s.physics.add.staticGroup();
- function wall(x,y,w,h){
-   if(w<=0||h<=0)return;
-   const o=s.add.rectangle(x+w/2,y+h/2,w,h,0x526982).setStrokeStyle(1,0x91a9c2,.55).setDepth(3);
-   s.physics.add.existing(o,true);walls.add(o);
- }
- function hwall(x,y,w,gap){
-   if(gap===null){wall(x,y,w,WALL);return;}
-   const left=gap-DOOR/2-x,right=x+w-(gap+DOOR/2);
-   if(left>0)wall(x,y,left,WALL);
-   if(right>0)wall(gap+DOOR/2,y,right,WALL);
- }
- function vwall(x,y,h,gap){
-   if(gap===null){wall(x,y,WALL,h);return;}
-   const top=gap-DOOR/2-y,bottom=y+h-(gap+DOOR/2);
-   if(top>0)wall(x,y,WALL,top);
-   if(bottom>0)wall(x,gap+DOOR/2,WALL,bottom);
- }
-
- rooms.forEach((r,i)=>{
-   // Room fill has no full rectangle outline; wall segments below create matching visible and physical door gaps.
-   s.add.rectangle(r.x+r.w/2,r.y+r.h/2,r.w,r.h,i===5?0x263b52:0x1b2c40).setDepth(-10);
-   s.add.text(r.x+r.w/2,r.y+17,r.name,{fontSize:"18px",fontStyle:"bold",color:"#e4f0ff",stroke:"#102033",strokeThickness:3}).setOrigin(.5,0).setDepth(4);
-   hwall(r.x,r.y,r.w,r.doors.includes("top")?r.x+r.w/2:null);
-   hwall(r.x,r.y+r.h-WALL,r.w,r.doors.includes("bottom")?r.x+r.w/2:null);
-   vwall(r.x,r.y,r.h,r.doors.includes("left")?r.y+r.h/2:null);
-   vwall(r.x+r.w-WALL,r.y,r.h,r.doors.includes("right")?r.y+r.h/2:null);
+ paths.forEach(path=>{
+  for(let i=0;i<path.length-1;i++){
+   floor.lineBetween(
+    path[i][0],path[i][1],
+    path[i+1][0],path[i+1][1]
+   );
+  }
  });
- function prop(x,y,w,h,color){
-   const p=s.add.rectangle(x,y,w,h,color).setStrokeStyle(2,0x7893ad,.75).setDepth(4);
-   s.physics.add.existing(p,true);walls.add(p);
- }
- // Room furniture and equipment. These positions stay away from doorway openings.
- [[510,205,70,28,0x405a75],[690,220,34,34,0x304b67],
- [1110,205,70,28,0x405a75],[1290,220,34,34,0x304b67],
- [300,455,72,30,0x405a75],[500,555,32,32,0x304b67],
- [800,555,70,28,0x405a75],[1000,555,32,32,0x304b67],
- [1300,555,72,30,0x405a75],[1500,555,32,32,0x304b67],
- [800,930,68,28,0x405a75],[1000,930,32,32,0x304b67],
- [1300,930,72,30,0x405a75],[300,1180,70,28,0x405a75],
- [500,1180,32,32,0x304b67],[150,1530,70,28,0x405a75],
- [350,1530,32,32,0x304b67],[650,1530,70,28,0x405a75],
- [850,1530,32,32,0x304b67],[1100,1530,70,28,0x405a75],
- [1300,1530,32,32,0x304b67],[1550,1180,70,28,0x405a75],
- [1710,1180,32,32,0x304b67]].forEach(a=>prop(...a));
- // Outer boundary
- wall(0,0,WORLD.w,WALL);wall(0,WORLD.h-WALL,WORLD.w,WALL);
- wall(0,0,WALL,WORLD.h);wall(WORLD.w-WALL,0,WALL,WORLD.h);
 
+ // Collision walls
+ walls=s.physics.add.staticGroup();
+
+ function wall(x,y,w,h){
+  if(w<=0||h<=0)return;
+
+  const o=s.add.rectangle(
+   x+w/2,y+h/2,w,h,0x526982
+  ).setStrokeStyle(1,0x91a9c2,.55).setDepth(3);
+
+  s.physics.add.existing(o,true);
+  walls.add(o);
+ }
+
+ function hwall(x,y,w,gap){
+  if(gap===null){
+   wall(x,y,w,WALL);
+   return;
+  }
+
+  const left=gap-DOOR/2-x;
+  const right=x+w-(gap+DOOR/2);
+
+  if(left>0)wall(x,y,left,WALL);
+  if(right>0)wall(gap+DOOR/2,y,right,WALL);
+ }
+
+ function vwall(x,y,h,gap){
+  if(gap===null){
+   wall(x,y,WALL,h);
+   return;
+  }
+
+  const top=gap-DOOR/2-y;
+  const bottom=y+h-(gap+DOOR/2);
+
+  if(top>0)wall(x,y,WALL,top);
+  if(bottom>0)wall(x,gap+DOOR/2,WALL,bottom);
+ }
+
+ // Rooms and matching visible wall openings
+ rooms.forEach((r,i)=>{
+  s.add.rectangle(
+   r.x+r.w/2,
+   r.y+r.h/2,
+   r.w,r.h,
+   i===5?0x263b52:0x1b2c40
+  ).setDepth(-10);
+
+  s.add.text(
+   r.x+r.w/2,
+   r.y+17,
+   r.name,
+   {
+    fontSize:"18px",
+    fontStyle:"bold",
+    color:"#e4f0ff",
+    stroke:"#102033",
+    strokeThickness:3
+   }
+  ).setOrigin(.5,0).setDepth(4);
+
+  hwall(
+   r.x,r.y,r.w,
+   r.doors.includes("top")?r.x+r.w/2:null
+  );
+
+  hwall(
+   r.x,r.y+r.h-WALL,r.w,
+   r.doors.includes("bottom")?r.x+r.w/2:null
+  );
+
+  vwall(
+   r.x,r.y,r.h,
+   r.doors.includes("left")?r.y+r.h/2:null
+  );
+
+  vwall(
+   r.x+r.w-WALL,r.y,r.h,
+   r.doors.includes("right")?r.y+r.h/2:null
+  );
+ });
+
+ // Furniture
+ function prop(x,y,w,h,color){
+  const p=s.add.rectangle(x,y,w,h,color)
+   .setStrokeStyle(2,0x7893ad,.75)
+   .setDepth(4);
+
+  s.physics.add.existing(p,true);
+  walls.add(p);
+ }
+
+ [
+  [510,205,70,28,0x405a75],
+  [690,220,34,34,0x304b67],
+  [1110,205,70,28,0x405a75],
+  [1290,220,34,34,0x304b67],
+  [300,455,72,30,0x405a75],
+  [500,555,32,32,0x304b67],
+  [800,555,70,28,0x405a75],
+  [1000,555,32,32,0x304b67],
+  [1300,555,72,30,0x405a75],
+  [1500,555,32,32,0x304b67],
+  [800,930,68,28,0x405a75],
+  [1000,930,32,32,0x304b67],
+  [1300,930,72,30,0x405a75],
+  [300,1180,70,28,0x405a75],
+  [500,1180,32,32,0x304b67],
+  [150,1530,70,28,0x405a75],
+  [350,1530,32,32,0x304b67],
+  [650,1530,70,28,0x405a75],
+  [850,1530,32,32,0x304b67],
+  [1100,1530,70,28,0x405a75],
+  [1300,1530,32,32,0x304b67],
+  [1550,1180,70,28,0x405a75],
+  [1710,1180,32,32,0x304b67]
+ ].forEach(a=>prop(...a));
+
+ // Outer boundary
+ wall(0,0,WORLD.w,WALL);
+ wall(0,WORLD.h-WALL,WORLD.w,WALL);
+ wall(0,0,WALL,WORLD.h);
+ wall(WORLD.w-WALL,0,WALL,WORLD.h);
+
+ // Player
  player=s.add.circle(900,850,16,0xffffff,0).setDepth(10);
- s.physics.add.existing(player);player.body.setCircle(16);player.body.setCollideWorldBounds(true);
+
+ s.physics.add.existing(player);
+ player.body.setCircle(16);
+ player.body.setCollideWorldBounds(true);
+
  s.physics.add.collider(player,walls);
  s.physics.world.setBounds(0,0,WORLD.w,WORLD.h);
+
  art=s.add.graphics().setDepth(11);
- s.cameras.main.setBounds(0,0,WORLD.w,WORLD.h).startFollow(player,true,.09,.09).setZoom(.78);
- label=s.add.text(14,66,"Central Meeting Hall",{fontSize:"13px",color:"#fff",backgroundColor:"#15263b",padding:{x:10,y:8}}).setScrollFactor(0).setDepth(30);
- joyBase=s.add.circle(92,0,49,0xffffff,.13).setScrollFactor(0).setDepth(20);
- joyKnob=s.add.circle(92,0,20,0x9bdfff,.7).setScrollFactor(0).setDepth(21);
- const placeJoystick=()=>{joyBase.setPosition(92,s.scale.height-100);joyKnob.setPosition(joyBase.x,joyBase.y);};
- placeJoystick();s.scale.on("resize",placeJoystick);
- s.input.on("pointerdown",p=>{if(p.x<s.scale.width*.48&&p.y>s.scale.height*.48&&joyId===null){joyId=p.id;moveJoystick(p);}});
- s.input.on("pointermove",p=>{if(p.id===joyId)moveJoystick(p);});
- const release=p=>{if(p.id===joyId){joyId=null;joyX=joyY=0;joyKnob.setPosition(joyBase.x,joyBase.y);}};
- s.input.on("pointerup",release);s.input.on("pointerupoutside",release);
- keys=s.input.keyboard.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT");
-}
+
+ s.cameras.main
+  .setBounds(0,0,WORLD.w,WORLD.h)
+  .startFollow(player,true,.09,.09)
+  .setZoom(.78);
+
+ label=s.add.text(
+  14,66,
+  "Central Meeting Hall",
+  {
+   fontSize:"13px",
+   color:"#fff",
+   backgroundColor:"#15263b",
+   padding:{x:10,y:8}
+  }
+ ).setScrollFactor(0).setDepth(30);
+
+ // Mobile joystick
+ joyBase=s.add.circle(
+  92,0,49,0xffffff,.13
+ ).setScrollFactor(0).setDepth(20);
+
+ joyKnob=s.add.circle(
+  92,0,20,0x9bdfff,.7
+ ).setScrollFactor(0).setDepth(21);
+
+ const placeJoystick=()=>{
+  joyBase.setPosition(92,s.scale.height-100);
+  joyKnob.setPosition(joyBase.x,joyBase.y);
+ };
+
+ placeJoystick();
+ s.scale.on("resize",placeJoystick);
+
+ s.input.on("pointerdown",p=>{
+  if(
+   p.x<s.scale.width*.48&&
+   p.y>s.scale.height*.48&&
+   joyId===null
+  ){
+   joyId=p.id;
+   moveJoystick(p);
+  }
+ });
+
+ s.input.on("pointermove",p=>{
+  if(p.id===joyId)moveJoystick(p);
+ });
+
+ const release=p=>{
+  if(p.id===joyId){
+   joyId=null;
+   joyX=joyY=0;
+   joyKnob.setPosition(joyBase.x,joyBase.y);
+  }
+ };
 function moveJoystick(p){
- const dx=p.x-joyBase.x,dy=p.y-joyBase.y,len=Math.hypot(dx,dy),d=Math.min(len,38),angle=Math.atan2(dy,dx);
- joyKnob.setPosition(joyBase.x+Math.cos(angle)*d,joyBase.y+Math.sin(angle)*d);
- joyX=len>5?dx/len:0;joyY=len>5?dy/len:0;
+ const dx=p.x-joyBase.x;
+ const dy=p.y-joyBase.y;
+
+ const len=Math.hypot(dx,dy);
+ const d=Math.min(len,38);
+ const angle=Math.atan2(dy,dx);
+
+ joyKnob.setPosition(
+  joyBase.x+Math.cos(angle)*d,
+  joyBase.y+Math.sin(angle)*d
+ );
+
+ joyX=len>5?dx/len:0;
+ joyY=len>5?dy/len:0;
 }
+
 function update(){
  if(!player||!player.body)return;
- let x=joyX,y=joyY;
+
+ let x=joyX;
+ let y=joyY;
+
  if(keys.LEFT.isDown||keys.A.isDown)x--;
  if(keys.RIGHT.isDown||keys.D.isDown)x++;
  if(keys.UP.isDown||keys.W.isDown)y--;
  if(keys.DOWN.isDown||keys.S.isDown)y++;
- const n=Math.hypot(x,y);if(n>1){x/=n;y/=n;}
- player.body.setVelocity(x*SPEED,y*SPEED);
+
+ const n=Math.hypot(x,y);
+
+ if(n>1){
+  x/=n;
+  y/=n;
+ }
+
+ player.body.setVelocity(
+  x*SPEED,
+  y*SPEED
+ );
+
+ // Character graphics
  art.clear();
- art.fillStyle(0x35c9ee,.18);art.fillCircle(player.x,player.y,29);
- art.fillStyle(0x075b78);art.fillRoundedRect(player.x-20,player.y-20,40,43,13);
- art.fillStyle(0x26b9dc);art.fillRoundedRect(player.x-17,player.y-24,34,40,12);
- art.fillStyle(0x0b344b);art.fillRoundedRect(player.x-12,player.y-12,25,13,6);
- art.fillStyle(0xc9f7ff);art.fillRoundedRect(player.x-9,player.y-10,18,8,4);
- art.fillStyle(0x087d9e);art.fillRoundedRect(player.x-22,player.y-10,7,20,3);
- art.fillRoundedRect(player.x+15,player.y+7,7,15,3);
- const r=rooms.find(a=>player.x>a.x&&player.x<a.x+a.w&&player.y>a.y&&player.y<a.y+a.h);
- label.setText(r?r.name:"Facility Corridor");
+
+ art.fillStyle(0x35c9ee,.18);
+ art.fillCircle(player.x,player.y,29);
+
+ art.fillStyle(0x075b78);
+ art.fillRoundedRect(
+  player.x-20,player.y-20,40,43,13
+ );
+
+ art.fillStyle(0x26b9dc);
+ art.fillRoundedRect(
+  player.x-17,player.y-24,34,40,12
+ );
+
+ art.fillStyle(0x0b344b);
+ art.fillRoundedRect(
+  player.x-12,player.y-12,25,13,6
+ );
+
+ art.fillStyle(0xc9f7ff);
+ art.fillRoundedRect(
+  player.x-9,player.y-10,18,8,4
+ );
+
+ art.fillStyle(0x087d9e);
+ art.fillRoundedRect(
+  player.x-22,player.y-10,7,20,3
+ );
+
+ art.fillRoundedRect(
+  player.x+15,player.y+7,7,15,3
+ );
+
+ // Room name display
+ const r=rooms.find(a=>
+  player.x>a.x&&
+  player.x<a.x+a.w&&
+  player.y>a.y&&
+  player.y<a.y+a.h
+ );
+
+ label.setText(
+  r?r.name:"Facility Corridor"
+ );
 }
+
 </script>
 </body>
 </html>
+ s.input.on("pointerup",release);
+ s.input.on("pointerupoutside",release);
+
+ keys=s.input.keyboard.addKeys(
+  "W,A,S,D,UP,DOWN,LEFT,RIGHT"
+ );
+     }
+ 
